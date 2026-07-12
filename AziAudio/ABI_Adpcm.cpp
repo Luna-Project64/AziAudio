@@ -16,13 +16,13 @@
 
 u16 adpcmtable[0x88];
 
-void InitInput(s16* inp, int index, u8 icode, u8 mask, u8 shifter, int vscale)
+static void InitInput(s16* inp, int index, u8 icode, u8 mask, u8 shifter, int vscale)
 {
 	inp[index] = (s16)((icode & mask) << shifter);
 	inp[index] = (s16)((s32)(inp[index] * vscale) >> 16);
 }
 
-void ADPCM_madd(s32* a, s16* book1, s16* book2, s16 l1, s16 l2, s16* inp)
+static void ADPCM_madd(s32* a, s16* book1, s16* book2, s16 l1, s16 l2, s16* inp)
 {
 #if defined(SSE2_SUPPORT)
 	__m128i xmm_source, xmm_target;

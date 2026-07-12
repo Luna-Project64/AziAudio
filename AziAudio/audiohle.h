@@ -165,6 +165,115 @@ extern s16 acc_clamped[N];
 #define PREFER_MACRO_FUNCTIONS
 #endif
 
+static inline void copy_vector(void* vd, const void* vs)
+{
+#if defined(SSE2_SUPPORT)
+    /* MOVDQU  XMMWORD PTR[vd], XMMWORD PTR[vs] */
+    _mm_storeu_si128((__m128i*)vd, _mm_loadu_si128((__m128i*)vs));
+#elif defined(SSE1_SUPPORT)
+    /* MOVUPS  XMMWORD PTR[vd], XMMWORD PTR[vs] */
+    _mm_storeu_ps((float*)vd, _mm_loadu_ps((float*)vs));
+#elif 0
+    /* MOVDQA  XMMWORD PTR[vd], XMMWORD PTR[vs] */
+    /* MOVAPS  XMMWORD PTR[vd], XMMWORD PTR[vs] */
+    * (__m128*)vd = *(__m128*)vs; /* Crash if vd or vs not 128-bit aligned! */
+#else
+    memcpy(vd, vs, 8 * sizeof(i16));
+#endif
+}
+
+static inline void swap_elements(void* vd, const void* vs)
+{
+#ifdef SSE2_SUPPORT
+    __m128i RSP_as_XMM;
+
+    RSP_as_XMM = _mm_loadu_si128((__m128i*)vs);
+    RSP_as_XMM = _mm_shufflehi_epi16(RSP_as_XMM, _MM_SHUFFLE(2, 3, 0, 1));
+    RSP_as_XMM = _mm_shufflelo_epi16(RSP_as_XMM, _MM_SHUFFLE(2, 3, 0, 1));
+    _mm_storeu_si128((__m128i*)vd, RSP_as_XMM);
+#else
+    i16 temp_vector[8];
+    register size_t i;
+
+    for (i = 0; i < 8; i++)
+        temp_vector[i] = ((i16*)vs)[i ^ 1];
+    copy_vector(vd, temp_vector);
+#endif
+}
+
+
+#ifndef PREFER_MACRO_FUNCTIONS
+static INLINE s32 sats_over(s32 slice)
+{
+#ifdef TWOS_COMPLEMENT_NEGATION
+    s32 adder, mask;
+
+    adder = +32767 - slice;
+    mask = ((s32)adder >> 31); /* if (+32767 - x < 0 */
+    mask &= ~((s32)slice >> 31); /*  && x >= 0) */
+    adder &= mask;
+    return (s32)(slice + adder); /* slice + (+32767 - slice) == +32767 */
+#else
+    if (slice > +32767)
+        return +32767;
+    return (slice);
+#endif
+}
+
+static INLINE s32 sats_under(s32 slice)
+{
+#ifdef TWOS_COMPLEMENT_NEGATION
+    s32 adder, mask;
+
+    adder = +32768 + slice;
+    mask = ((s32)adder >> 31); /* if (x + 32768 < 0 */
+    mask &= ((s32)slice >> 31); /*  && x < 0) */
+    adder &= mask;
+    return (s32)(slice - adder); /* slice - (slice + 32768) == -32768 */
+#else
+    if (slice < -32768)
+        return -32768;
+    return (slice);
+#endif
+}
+
+static inline s16 pack_signed(s32 slice)
+{
+#ifdef SSE2_SUPPORT
+    __m128i xmm;
+
+    xmm = _mm_cvtsi32_si128(slice);
+    xmm = _mm_packs_epi32(xmm, xmm);
+    return (s16)_mm_cvtsi128_si32(xmm); /* or:  return _mm_extract_epi16(xmm, 0); */
+#else
+    s32 result;
+
+    result = slice;
+    result = sats_under(result);
+    result = sats_over(result);
+    return (s16)(result & 0x0000FFFFul);
+#endif
+}
+
+static inline void vsats128(s16* vd, s32* vs)
+{
+#ifdef SSE2_SUPPORT
+    __m128i result, xmm_hi, xmm_lo;
+
+    xmm_hi = _mm_loadu_si128((__m128i*) & vs[0]);
+    xmm_lo = _mm_loadu_si128((__m128i*) & vs[4]);
+    result = _mm_packs_epi32(xmm_hi, xmm_lo);
+    _mm_storeu_si128((__m128i*)vd, result);
+#else
+    register size_t i;
+
+    for (i = 0; i < 8; i++)
+        vd[i] = pack_signed(vs[i]);
+#endif
+}
+#endif
+
+
 /*
  * RSP hardware has two types of saturated arithmetic:
  *     1.  signed clamping from 32- to 16-bit elements
@@ -182,23 +291,16 @@ extern s16 acc_clamped[N];
 #ifdef PREFER_MACRO_FUNCTIONS
 #define sats_over(slice)        (((slice) > +32767) ? +32767  : (slice))
 #define sats_under(slice)       (((slice) < -32768) ? -32768  : (slice))
-#else
-extern INLINE s32 sats_over(s32 slice);
-extern INLINE s32 sats_under(s32 slice);
 #endif
 
 #ifdef PREFER_MACRO_FUNCTIONS
 #define pack_signed(slice)      sats_over(sats_under(slice))
-#else
-extern s16 pack_signed(s32 slice);
 #endif
 
 #ifdef PREFER_MACRO_FUNCTIONS
 #define vsats128(vd, vs) {      \
 vd[0] = pack_signed(vs[0]); vd[1] = pack_signed(vs[1]); \
 vd[2] = pack_signed(vs[2]); vd[3] = pack_signed(vs[3]); }
-#else
-extern void vsats128(s16* vd, s32* vs); /* Clamp vectors using SSE2. */
 #endif
 
 /*

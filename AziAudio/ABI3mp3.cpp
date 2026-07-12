@@ -14,7 +14,7 @@
 
 #include "audiohle.h"
 
-u16 DeWindowLUT [0x420] = {
+static u16 DeWindowLUT [0x420] = {
 	0x0000, 0xFFF3, 0x005D, 0xFF38, 0x037A, 0xF736, 0x0B37, 0xC00E,
 	0x7FFF, 0x3FF2, 0x0B37, 0x08CA, 0x037A, 0x00C8, 0x005D, 0x000D,
 	0x0000, 0xFFF3, 0x005D, 0xFF38, 0x037A, 0xF736, 0x0B37, 0xC00E,
@@ -149,12 +149,12 @@ u16 DeWindowLUT [0x420] = {
 	0x0B37, 0xF736, 0x037A, 0xFF38, 0x005D, 0xFFF3, 0x0000, 0x0000
 };
 
-u16 myVector[32][8];
+static u16 myVector[32][8];
 
-u8 mp3data[0x1000];
+static u8 mp3data[0x1000];
 
-s32 v[32];
-u32 setaddr;
+static s32 v[32];
+static u32 setaddr;
 
 void MP3ADDY() {
 	setaddr = (t9 & 0xffffff);
@@ -195,7 +195,7 @@ void MP3AB0 () {
 	}
 }
 
-s32 CalcDeWindow(u32 addptr, u32 offset)
+static s32 CalcDeWindow(u32 addptr, u32 offset)
 {
     s32 product;
 
@@ -225,16 +225,16 @@ static void rsp_SH(int rt, s16 offset, u32 base)
     *(s16 *)(localDMEM + address) = (s16)(v[rt] & 0x0000FFFFul);
 }
 
-void InnerLoop ();
+static void InnerLoop ();
 
-	u32 inPtr, outPtr;
+	static u32 inPtr, outPtr;
 
-	u32 t6;// = 0x08A0; // I think these are temporary storage buffers
-	u32 t5;// = 0x0AC0;
-	u32 t4;// = (k0 & 0x1E);
+	static u32 t6;// = 0x08A0; // I think these are temporary storage buffers
+	static u32 t5;// = 0x0AC0;
+	static u32 t4;// = (k0 & 0x1E);
 
 //The data will be stored in array v (type s32)
-s16 GetData(int address)
+static s16 GetData(int address)
 {
 	return *(s16 *)(mp3data + inPtr + HES(address));
 }
@@ -282,7 +282,7 @@ void MP3 () {
 	}
 }
 
-void InnerLoop () {
+static void InnerLoop () {
 	// Part 1: 100% Accurate
 	int i;
 

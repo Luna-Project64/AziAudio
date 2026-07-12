@@ -44,7 +44,7 @@ static void packed_multiply_accumulate(i32 * acc_in, i16 * vs, i16 * vt)
 }
 
 // rdot is borrowed from Mupen64Plus audio.c file, modified for SSE2
-s32 rdot_ABI(size_t n, const s16 *x, const s16 *y)
+static s32 rdot_ABI(size_t n, const s16 *x, const s16 *y)
 {
 #if defined(SSE2_SUPPORT)
 	__m128i xmm_source, xmm_target;

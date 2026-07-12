@@ -88,37 +88,37 @@ You first have to multiply them as integers, but then you have twice as many bit
 so you have to discard the excess by shifting. If the discarded 15 bits is less than 0x4000, it gets rounded down, 
 and if it's 0x4000 or more, it gets rounded up.
 */
-s32 MultQ15(s16 left, s16 right)
+static inline s32 MultQ15(s16 left, s16 right)
 {
 	return (left * right + 0x4000) >> 15;
 }
 
-s16* LoadBufferSpace(u16 offset)
+static inline s16* LoadBufferSpace(u16 offset)
 {
 	return (s16 *)(BufferSpace + offset);
 }
 
-s16 LoadMixer16(int offset)
+static inline s16 LoadMixer16(int offset)
 {
 	return *(s16 *)(hleMixerWorkArea + offset);
 }
 
-s32 LoadMixer32(int offset)
+static inline s32 LoadMixer32(int offset)
 {
 	return *(s32 *)(hleMixerWorkArea + offset);
 }
 
-void SaveMixer16(int offset, s16 value)
+static inline void SaveMixer16(int offset, s16 value)
 {
 	*(s16 *)(hleMixerWorkArea + offset) = value;
 }
 
-void SaveMixer32(int offset, s32 value)
+static inline void SaveMixer32(int offset, s32 value)
 {
 	*(s32 *)(hleMixerWorkArea + offset) = value;
 }
 
-s16 GetVec(s16 vec, u16 envValue, s16 v2Value)
+static inline s16 GetVec(s16 vec, u16 envValue, s16 v2Value)
 {
 	return (s16)(((s32)vec  * (u32)envValue) >> 0x10) ^ v2Value;
 }
