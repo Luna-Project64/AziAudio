@@ -200,7 +200,7 @@ void CALLBACK WaveOutSoundDriver::waveOutProc(HWAVEOUT hwo, UINT uMsg, DWORD_PTR
 			DEBUG_OUTPUT("WO: WOM_CLOSE\n");
 			break;
 		case WOM_DONE:
-			std::lock_guard<std::mutex> lck(m_Instance->m_mutex);
+			std::lock_guard lck(m_Instance->m_mutex);
 			if (m_Instance->bIsDone) return;
 			waveOutUnprepareHeader(m_Instance->m_hWave, (LPWAVEHDR)dwParam1, sizeof(WAVEHDR));
 			waveheader = (LPWAVEHDR)dwParam1;
