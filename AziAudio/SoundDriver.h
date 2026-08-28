@@ -52,7 +52,7 @@ protected:
 	bool m_isValid;
 
 	// Mutex Handle
-	std::mutex m_mutex;
+	std::recursive_mutex m_mutex;
 	int m_updateFrequency = 0;
 
 	// Variables for AI DMA emulation
