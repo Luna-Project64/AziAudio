@@ -24,7 +24,7 @@ class Configuration
 protected:
 	static const int MAX_FOLDER_LENGTH = 500;
 	static const int MAX_DEVICE_LENGTH = 100;
-#ifdef _WIN32
+#if defined(_WIN32) || defined(DOWS)
 	static INT_PTR CALLBACK ConfigProc(HWND hDlg,UINT uMsg,WPARAM wParam,LPARAM lParam);
 	static INT_PTR CALLBACK AdvancedProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam);
 	static INT_PTR CALLBACK SettingsProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam);
@@ -56,7 +56,7 @@ protected:
 
 public:
 	static void LoadDefaults();
-#ifdef _WIN32
+#if defined(_WIN32) || defined(DOWS)
 	static void ConfigDialog(HWND hParent);
 	static void AboutDialog(HWND hParent);
 #endif

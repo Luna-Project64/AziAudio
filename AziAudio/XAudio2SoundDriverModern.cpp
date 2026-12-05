@@ -38,6 +38,7 @@ static VoiceCallbackModern voiceCallback;
 
 bool XAudio2SoundDriverModern::ValidateDriver()
 {
+#ifndef DOWS
 	auto hndl = LoadLibraryEx(XAUDIO2_DLL, NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
 	if (hndl)
 	{
@@ -45,6 +46,9 @@ bool XAudio2SoundDriverModern::ValidateDriver()
 	}
 
 	return !!hndl;
+#else
+	return true;
+#endif
 }
 
 XAudio2SoundDriverModern::XAudio2SoundDriverModern()
@@ -100,7 +104,11 @@ BOOL XAudio2SoundDriverModern::Setup()
 	interrupts = 0;
 
 	hMutex = CreateMutex(NULL, FALSE, NULL);
+#ifdef DOWS
+	if (FAILED(XAudio2Create(&g_engine, 0, XAUDIO2_DEFAULT_PROCESSOR)))
+#else
 	if (FAILED(XAudio2Create(&g_engine)))
+#endif
 	{
 		return -1;
 	}

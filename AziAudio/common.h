@@ -33,7 +33,7 @@
 #if defined (_XBOX)
 #include <xtl.h>
 #include "../3rd Party/XBox/xbox_depp.h"
-#elif defined(_WIN32)
+#elif defined(_WIN32) || defined(DOWS)
 #include <windows.h>
 #include <commctrl.h>
 #endif

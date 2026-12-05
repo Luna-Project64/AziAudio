@@ -33,7 +33,7 @@ extern "C" {
 
 /***** Structures *****/
 
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(DOWS)
 typedef struct {
     int unused;
 } dummy_struct;

@@ -16,7 +16,7 @@ NoSound Driver to demonstrate how to use the SoundDriver interface
 #include "common.h"
 #include "SoundDriver.h"
 
-#if !defined(_WIN32) && !defined(_XBOX)
+#if !defined(_WIN32) && !defined(_XBOX) && !defined(DOWS)
 typedef union _LARGE_INTEGER {
 #if defined(ANONYMOUS_STRUCTS_ARE_NOT_ALLOWED)
     struct {

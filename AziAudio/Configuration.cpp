@@ -16,7 +16,7 @@
 #include "SoundDriverInterface.h"
 #include "SoundDriverFactory.h"
 
-#ifdef _WIN32
+#if defined(_WIN32) || defined(DOWS)
 #include <windows.h>
 extern HINSTANCE hInstance; // DLL's HINSTANCE
 #endif
@@ -47,6 +47,9 @@ SoundDriverType Configuration::configDriver;
 static GUID EnumDeviceGUID[20];
 static char EnumDeviceName[20][100];
 static int EnumDeviceCount;
+#endif
+
+#if defined(_WIN32) || defined(DOWS)
 static SoundDriverType EnumDriverType[10];
 static int EnumDriverCount;
 #endif
@@ -64,7 +67,11 @@ static std::string ConfigFilePath()
 	char szPath[MAX_PATH];
 	if (*gPluginConfigDir)
 	{
+#ifndef DOWS
 		strcpy_s(szPath, MAX_PATH, gPluginConfigDir);
+#else
+		strncpy(szPath, gPluginConfigDir, MAX_PATH);
+#endif
 	}
 	else
 	{
@@ -83,7 +90,7 @@ static std::string ConfigFilePath()
 }
 
 // Dialog Procedures
-#if defined(_WIN32)
+#if defined(_WIN32) || defined(DOWS)
 //BOOL CALLBACK DSEnumProc(LPGUID lpGUID, LPCTSTR lpszDesc, LPCTSTR lpszDrvName, LPVOID lpContext);
 INT_PTR CALLBACK ConfigProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam);
 INT_PTR CALLBACK AdvancedProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam);
@@ -161,7 +168,9 @@ void Configuration::SaveSettings()
 */
 void Configuration::LoadDefaults()
 {
+#ifdef _WIN32
 	EnumDeviceCount = 0;
+#endif
 	EnumDriverCount = 0;
 	safe_strcpy(Configuration::configAudioLogFolder, 499, "D:\\");
 #if defined(_MSC_VER) && !defined(_CRT_SECURE_NO_WARNINGS) && !defined(_XBOX)
@@ -196,7 +205,8 @@ void Configuration::LoadDefaults()
 	setResTimer(true);
 	LoadSettings();
 }
-#ifdef _WIN32
+
+#if defined(_WIN32) || defined(DOWS)
 #pragma comment(lib, "comctl32.lib")
 extern HINSTANCE hInstance;
 void Configuration::ConfigDialog(HWND hParent)
@@ -279,7 +289,7 @@ BOOL CALLBACK DSEnumProc(LPGUID lpGUID, LPCTSTR lpszDesc, LPCTSTR lpszDrvName, L
 }
 #endif
 #endif
-#if defined(_WIN32) && !defined(_XBOX)
+#if defined(DOWS) || (defined(_WIN32) && !defined(_XBOX))
 #if 0 // Unused code -- old configuration
 INT_PTR CALLBACK Configuration::ConfigProc(
 	HWND hDlg,  // handle to dialog box
