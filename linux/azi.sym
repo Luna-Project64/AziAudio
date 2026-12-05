@@ -1,0 +1,22 @@
+AZIAUDIO_1.0 {
+  global:
+    AiDacrateChanged;
+    AiLenChanged;
+    AiReadLength;
+    AiUpdate;
+    CloseDLL;
+    DllAbout;
+    DllConfig;
+    DllMain;
+    DllTest;
+    GetDllInfo;
+    InitiateAudio;
+    PluginLoaded;
+    ProcessAList;
+    RomClosed;
+    RomOpen;
+    SetSettingInfo;
+    SetSettingInfo2;
+  local:
+    *;
+};

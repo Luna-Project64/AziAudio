@@ -100,3 +100,5 @@ target_compile_options(AziAudio PRIVATE -fvisibility=default)
 target_link_directories(AziAudio PRIVATE ${CMAKE_SOURCE_DIR}/dows-release/lib)
 
 add_dependencies(AziAudio aziaudio_res)
+
+target_link_options(AziAudio PRIVATE "-Wl,--version-script=${CMAKE_SOURCE_DIR}/azi.sym")

@@ -43,11 +43,32 @@ void SetTimerResolution(void);
 
 HINSTANCE hInstance;
 
+#ifdef DOWS
+#include <dlfcn.h>
+#include <stdlib.h>
+
+extern BOOL WINAPI DllMain( HINSTANCE hinst, DWORD reason, LPVOID reserved );
+
+extern "C" void dows_dll_register(const char* name, void* dllMain, HMODULE hm);
+
+__attribute__((visibility("hidden"))) IMAGE_DOS_HEADER __ImageBase;
+
+__attribute__((constructor))
+static void _enter()
+{
+    Dl_info info;
+    if (!dladdr((void *)_enter, &info))
+        abort();
+
+    dows_dll_register(info.dli_fname, (void*) DllMain, (HMODULE) &__ImageBase);
+}
+#endif
+
 #ifdef __GNUC__
 extern "C"
 #endif
 
-#ifdef _WIN32
+#if defined(_WIN32) || defined(DOWS)
 BOOL WINAPI DllMain(
   HINSTANCE hinstDLL,  // handle to DLL module
   DWORD fdwReason,     // reason for calling function
@@ -61,7 +82,7 @@ BOOL WINAPI DllMain(
 #endif
 
 EXPORT void CALL DllAbout(HWND hParent) {
-#if defined(_WIN32) || defined(_XBOX)
+#if defined(_WIN32) || defined(_XBOX) || defined(DOWS)
 	Configuration::AboutDialog(hParent);
 #else
 	puts(PLUGIN_VERSION);
@@ -70,7 +91,7 @@ EXPORT void CALL DllAbout(HWND hParent) {
 
 EXPORT void CALL DllConfig(HWND hParent)
 {
-#if defined(_WIN32) && !defined(_XBOX)
+#if defined(_WIN32) && !defined(_XBOX) || defined(DOWS)
 	SoundDriverType currentDriver = Configuration::getDriver();
 	Configuration::ConfigDialog(hParent);
 	if (currentDriver != Configuration::getDriver())
@@ -83,7 +104,7 @@ EXPORT void CALL DllConfig(HWND hParent)
 }
 
 EXPORT void CALL DllTest(HWND hParent) {
-#if defined(_WIN32)
+#if defined(_WIN32) || defined(DOWS)
 	MessageBoxA(hParent, "Nothing to test yet... ", "Test Box", MB_OK);
 #else
 	puts("DllTest");
