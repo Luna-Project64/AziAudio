@@ -7,7 +7,6 @@ AZIAUDIO_1.0 {
     CloseDLL;
     DllAbout;
     DllConfig;
-    DllMain;
     DllTest;
     GetDllInfo;
     InitiateAudio;
