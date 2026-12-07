@@ -1876,9 +1876,9 @@ static const IXAudio2Vtbl XAudio2_Vtbl =
     IXAudio2Impl_AddRef,
     IXAudio2Impl_Release,
 #if XAUDIO2_VER <= 7
-    IXAudio2Impl_GetDeviceCount,
-    IXAudio2Impl_GetDeviceDetails,
-    IXAudio2Impl_Initialize,
+    // IXAudio2Impl_GetDeviceCount,
+    // IXAudio2Impl_GetDeviceDetails,
+    // IXAudio2Impl_Initialize,
 #endif
     IXAudio2Impl_RegisterForCallbacks,
     IXAudio2Impl_UnregisterForCallbacks,
