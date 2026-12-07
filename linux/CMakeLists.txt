@@ -43,6 +43,8 @@ include_directories(SYSTEM dows-release/include dows-release/idl)
 include_directories(
     ../AziAudio
     ../AziAudio/Mupen64plusHLE
+    faudio/include
+    sdl-release/include/SDL3
 )
 
 # TODO: enable LTO for Release when ready.
@@ -74,6 +76,24 @@ add_library(AziAudio SHARED
     ../AziAudio/SoundDriverLegacy.cpp
     ../AziAudio/XAudio2SoundDriverModern.cpp
     ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/AziAudio.res
+    xaudio_dll.c
+    faudio/src/F3DAudio.c
+    #FACT3D.c
+    #FACT.c
+    #FACT_internal.c
+    faudio/src/FAPOBase.c
+    #faudio/src/FAPOFX.c
+    #faudio/src/FAPOFX_echo.c
+    #faudio/src/FAPOFX_eq.c
+    #faudio/src/FAPOFX_masteringlimiter.c
+    #faudio/src/FAPOFX_reverb.c
+    faudio/src/FAudio.c
+    faudio/src/FAudioFX_reverb.c
+    faudio/src/FAudioFX_volumemeter.c
+    faudio/src/FAudio_internal.c
+    faudio/src/FAudio_internal_simd.c
+    faudio/src/FAudio_operationset.c
+    faudio/src/FAudio_platform_sdl3.c
 )
 
 add_custom_command(
@@ -93,7 +113,8 @@ add_custom_target(aziaudio_res ALL DEPENDS ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/Azi
 target_compile_definitions(AziAudio PRIVATE
     DOWS __WINESRC__ WINE_UNICODE_NATIVE WINE_UNIX_LIB _M_X64
     WINVER=0x0600 _WIN32_WINNT=0x0600 _WIN32_IE=0x0600 _RICHEDIT_VER=0x0300
-    ENABLE_BACKEND_XAUDIO2 _CRT_SECURE_NO_WARNINGS
+    ENABLE_BACKEND_XAUDIO2 _CRT_SECURE_NO_WARNINGS XAUDIO2_VER=7
+    _WCHAR_T_DEFINED _WCTYPE_T_DEFINED
 )
 
 target_compile_options(AziAudio PRIVATE -fvisibility=default)
