@@ -76,6 +76,8 @@ add_library(AziAudio SHARED
     ../AziAudio/SoundDriverLegacy.cpp
     ../AziAudio/XAudio2SoundDriverModern.cpp
     ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/AziAudio.res
+    xapo.c
+    xaudio_allocator.c
     xaudio_dll.c
     faudio/src/F3DAudio.c
     #FACT3D.c
@@ -115,6 +117,7 @@ target_compile_definitions(AziAudio PRIVATE
     WINVER=0x0600 _WIN32_WINNT=0x0600 _WIN32_IE=0x0600 _RICHEDIT_VER=0x0300
     ENABLE_BACKEND_XAUDIO2 _CRT_SECURE_NO_WARNINGS XAUDIO2_VER=7
     _WCHAR_T_DEFINED _WCTYPE_T_DEFINED
+    FAUDIO_SDL3_PLATFORM
 )
 
 target_compile_options(AziAudio PRIVATE -fvisibility=default)

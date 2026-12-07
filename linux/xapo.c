@@ -23,7 +23,7 @@
 #define COBJMACROS
 
 #include "xaudio_private.h"
-#include "xapofx.h"
+// #include "xapofx.h"
 
 #include "wine/debug.h"
 
@@ -362,6 +362,8 @@ static HRESULT WINAPI xapocf_CreateInstance(IClassFactory *iface, IUnknown *pOut
     if(pOuter)
         return CLASS_E_NOAGGREGATION;
 
+    abort();
+#if 0
 #if XAUDIO2_VER < 8 && !defined(XAPOFX1_VER)
     if (IsEqualGUID(This->class, &CLSID_AudioVolumeMeter))
     {
@@ -395,6 +397,7 @@ static HRESULT WINAPI xapocf_CreateInstance(IClassFactory *iface, IUnknown *pOut
         FIXME("Unknown CLSID %s.\n", debugstr_guid(This->class));
         return E_INVALIDARG;
     }
+#endif
 
     if (FAILED(hr))
         return hr;
