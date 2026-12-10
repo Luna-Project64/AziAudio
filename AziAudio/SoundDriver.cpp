@@ -266,10 +266,12 @@ u32 SoundDriver::LoadAiBuffer(u8 *start, u32 length)
 	BufferAudio();
 
 	// Step 1: Deplete stored buffer (should equal length size)
+	bool written = false;
 	if (bytesToMove <= m_BufferRemaining)
 	{
 		while (bytesToMove > 0 && m_BufferRemaining > 0)
 		{
+			written = true;
 			lastSample = *(u32 *)(ptrStart + writePtr) = *(u32 *)(m_Buffer + m_CurrentReadLoc);
 			m_CurrentReadLoc += 4;
 			writePtr += 4;
@@ -285,6 +287,9 @@ u32 SoundDriver::LoadAiBuffer(u8 *start, u32 length)
 	// Step 2: Fill bytesToMove with silence
 	if (bytesToMove == length)
 		DEBUG_OUTPUT("S");
+
+	if (!written)
+        lastSample = 0;
 
 	while (bytesToMove > 0)
 	{
