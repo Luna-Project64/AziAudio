@@ -127,7 +127,7 @@ extern rSettings RegSettings;
 "LINK's Azimer's " \
 PLUGIN_NAME \
 PLUGIN_RELEASE \
-PLUGIN_BUILD " [Dec 2026]"
+PLUGIN_BUILD " [Dec 12 2026]"
 
 
 #ifdef ENABLEPROFILING
