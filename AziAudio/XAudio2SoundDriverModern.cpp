@@ -27,7 +27,7 @@ static IXAudio2MasteringVoice* g_master;
 static bool audioIsPlaying = false;
 static bool canPlay = false;
 
-static const int RING_SIZE = 8;
+static const int RING_SIZE = 16;
 static u8 bufferData[RING_SIZE][44100 * 4];
 static int writeBuffer = 0;
 static int readBuffer = 0;
@@ -103,8 +103,8 @@ BOOL XAudio2SoundDriverModern::Initialize()
 
 void xaudioUpdateBufferLevels(unsigned long buffersCount)
 {
-	if (buffersCount > 7)
-		buffersCount = 7;
+	if (buffersCount > 15)
+		buffersCount = 15;
 	if (buffersCount < 2)
 		buffersCount = 2;
 
