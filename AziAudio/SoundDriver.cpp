@@ -10,6 +10,7 @@
 ****************************************************************************/
 
 #include "SoundDriver.h"
+#include <atomic>
 #include "WaveOut.h"
 
 // Load the buffer from the AI interface to our emulated buffer

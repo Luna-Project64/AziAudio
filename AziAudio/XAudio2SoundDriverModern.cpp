@@ -14,6 +14,8 @@
 #include "XAudio2SoundDriverModern.h"
 #include "AudioSpec.h"
 #include <stdio.h>
+#include <atomic>
+#include <chrono>
 #include "SoundDriverRegistrar.h"
 
 REGISTER_DRIVER(XAudio2SoundDriverModern, SND_DRIVER_XA2_MODERN, "XAudio2 Driver Modern", 16)
@@ -25,7 +27,8 @@ static IXAudio2MasteringVoice* g_master;
 static bool audioIsPlaying = false;
 static bool canPlay = false;
 
-static u8 bufferData[4][44100 * 4];
+static const int RING_SIZE = 8;
+static u8 bufferData[RING_SIZE][44100 * 4];
 static int writeBuffer = 0;
 static int readBuffer = 0;
 static int filledBuffers;
@@ -35,6 +38,16 @@ static int lastLength = 1;
 static int cacheSize = 0;
 static int interrupts = 0;
 static VoiceCallbackModern voiceCallback;
+
+static const int QUEUE_TARGET = 3;
+static std::atomic<int> g_queued;
+static std::atomic<uint32_t> g_wakeGen;
+
+static void WakeAudioThread()
+{
+	g_wakeGen.fetch_add(1, std::memory_order_release);
+	g_wakeGen.notify_all();
+}
 
 bool XAudio2SoundDriverModern::ValidateDriver()
 {
@@ -140,6 +153,7 @@ BOOL XAudio2SoundDriverModern::Setup()
 		return -3;
 	}
 
+	g_queued.store(0);
 	g_source->Start();
 	SetVolume(Configuration::getVolume());
 
@@ -197,12 +211,16 @@ void XAudio2SoundDriverModern::PlayBuffer(u8* data, int bufferSize)
 	xa2buff.AudioBytes = bufferSize;
 	xa2buff.pAudioData = data;
 	if (canPlay)
-		g_source->SubmitSourceBuffer(&xa2buff);
+	{
+		g_queued.fetch_add(1);
+		if (FAILED(g_source->SubmitSourceBuffer(&xa2buff)))
+			g_queued.fetch_sub(1);
+	}
 
 	XAUDIO2_VOICE_STATE xvs;
 	g_source->GetState(&xvs);
 
-	assert(xvs.BuffersQueued < 5);
+	assert(xvs.BuffersQueued <= (UINT32)QUEUE_TARGET);
 
 }
 
@@ -244,33 +262,30 @@ DWORD WINAPI XAudio2SoundDriverModern::AudioThreadProc(LPVOID lpParameter)
 	XAudio2SoundDriverModern* driver = (XAudio2SoundDriverModern*)lpParameter;
 	static int idx = 0;  // TODO: This needs to be moved...
 
-	while (driver->bStopAudioThread == false)
+	for (;;)
 	{
-		if (g_source != NULL)
+		uint32_t gen = g_wakeGen.load(std::memory_order_acquire);
+		if (driver->bStopAudioThread)
+			break;
+
+		if (g_source == NULL)
 		{
-			XAUDIO2_VOICE_STATE xvs;
-			g_source->GetState(&xvs);
-			// # of BuffersQueued is a knob we can turn for latency vs buffering
-			// 2 is minimum.  Maximum is the size of bufferData which is still TBD (Current 5)
-			// It is always possible to new a buffer prior to submission then free it on completion.  Worth it?
-			while (xvs.BuffersQueued < 3 && driver->bStopAudioThread == false) // Doubled this in hopes it would help... shouldn't cause too much additional latency
-			{
-				u32 len = driver->LoadAiBuffer(bufferData[idx], cacheSize);
-				if (len > 0)
-				{
-					driver->PlayBuffer(bufferData[idx], len);
-					idx = (idx + 1) % 4;
-				}
-				else
-				{
-					if (Configuration::getDisallowSleepXA2() == false) 
-						Sleep(0); // Give up timeslice - prevents a 2ms sleep potential
-				}
-				g_source->GetState(&xvs);
-			}
+			g_wakeGen.wait(gen);
+			continue;
 		}
-		if (Configuration::getDisallowSleepXA2() == false)
-			Sleep(1);
+
+		if (g_queued.load() >= QUEUE_TARGET)
+		{
+			g_wakeGen.wait(gen);
+			continue;
+		}
+
+		u32 len = driver->LoadAiBuffer(bufferData[idx], cacheSize);
+		if (len > 0)
+		{
+			driver->PlayBuffer(bufferData[idx], len);
+			idx = (idx + 1) % RING_SIZE;
+		}
 	}
 	return 0;
 }
@@ -291,6 +306,7 @@ void XAudio2SoundDriverModern::StopAudioThread()
 	if (hAudioThread != NULL)
 	{
 		bStopAudioThread = true;
+		WakeAudioThread();
 		DWORD result = WaitForSingleObject(hAudioThread, 5000);
 		if (result != WAIT_OBJECT_0)
 		{
@@ -334,6 +350,9 @@ void XAudio2SoundDriverModern::SetVolume(u32 volume)
 void __stdcall VoiceCallbackModern::OnBufferEnd(void * pBufferContext)
 {
 	UNREFERENCED_PARAMETER(pBufferContext);
+	int remaining = g_queued.fetch_sub(1) - 1;
+	if (remaining < QUEUE_TARGET)
+		WakeAudioThread();
 }
 
 void __stdcall VoiceCallbackModern::OnVoiceProcessingPassStart(UINT32 SamplesRequired)

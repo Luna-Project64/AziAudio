@@ -52,9 +52,9 @@
 #endif
 
 #ifdef USE_PRINTF
-#define DEBUG_OUTPUT printf
+#define DEBUG_OUTPUT(...) printf
 #else
-#define DEBUG_OUTPUT //
+#define DEBUG_OUTPUT(...) do{}while(0);
 #endif
 
 
