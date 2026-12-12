@@ -39,7 +39,7 @@ static int cacheSize = 0;
 static int interrupts = 0;
 static VoiceCallbackModern voiceCallback;
 
-static const int QUEUE_TARGET = 3;
+static std::atomic<int> QUEUE_TARGET{3};
 static std::atomic<int> g_queued;
 static std::atomic<uint32_t> g_wakeGen;
 
@@ -101,6 +101,16 @@ BOOL XAudio2SoundDriverModern::Initialize()
 	return false;
 }
 
+void xaudioUpdateBufferLevels(unsigned long buffersCount)
+{
+	if (buffersCount > 7)
+		buffersCount = 7;
+	if (buffersCount < 2)
+		buffersCount = 2;
+
+	QUEUE_TARGET.store(buffersCount, std::memory_order_relaxed);
+}
+
 BOOL XAudio2SoundDriverModern::Setup()
 {
 	if (dllInitialized == true) return true;
@@ -153,7 +163,8 @@ BOOL XAudio2SoundDriverModern::Setup()
 		return -3;
 	}
 
-	g_queued.store(0);
+	g_queued.store(0, std::memory_order_relaxed);
+	xaudioUpdateBufferLevels(Configuration::getBufferLevel());
 	g_source->Start();
 	SetVolume(Configuration::getVolume());
 
@@ -212,15 +223,15 @@ void XAudio2SoundDriverModern::PlayBuffer(u8* data, int bufferSize)
 	xa2buff.pAudioData = data;
 	if (canPlay)
 	{
-		g_queued.fetch_add(1);
+		g_queued.fetch_add(1, std::memory_order_relaxed);
 		if (FAILED(g_source->SubmitSourceBuffer(&xa2buff)))
-			g_queued.fetch_sub(1);
+			g_queued.fetch_sub(1, std::memory_order_relaxed);
 	}
 
 	XAUDIO2_VOICE_STATE xvs;
 	g_source->GetState(&xvs);
 
-	assert(xvs.BuffersQueued <= (UINT32)QUEUE_TARGET);
+	assert(xvs.BuffersQueued <= (UINT32)QUEUE_TARGET.load(std::memory_order_relaxed));
 
 }
 
@@ -274,7 +285,7 @@ DWORD WINAPI XAudio2SoundDriverModern::AudioThreadProc(LPVOID lpParameter)
 			continue;
 		}
 
-		if (g_queued.load() >= QUEUE_TARGET)
+		if (g_queued.load(std::memory_order_relaxed) >= QUEUE_TARGET.load(std::memory_order_relaxed))
 		{
 			g_wakeGen.wait(gen);
 			continue;
@@ -350,8 +361,8 @@ void XAudio2SoundDriverModern::SetVolume(u32 volume)
 void __stdcall VoiceCallbackModern::OnBufferEnd(void * pBufferContext)
 {
 	UNREFERENCED_PARAMETER(pBufferContext);
-	int remaining = g_queued.fetch_sub(1) - 1;
-	if (remaining < QUEUE_TARGET)
+	int remaining = g_queued.fetch_sub(1, std::memory_order_relaxed) - 1;
+	if (remaining < QUEUE_TARGET.load(std::memory_order_relaxed))
 		WakeAudioThread();
 }
 
@@ -359,4 +370,5 @@ void __stdcall VoiceCallbackModern::OnVoiceProcessingPassStart(UINT32 SamplesReq
 {
 	UNREFERENCED_PARAMETER(SamplesRequired);
 }
+
 #endif

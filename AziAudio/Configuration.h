@@ -19,6 +19,8 @@
 /* strcpy() */
 #include <string.h>
 
+extern void xaudioUpdateBufferLevels(unsigned long);
+
 class Configuration
 {
 protected:
@@ -45,7 +47,7 @@ protected:
 	static void setDriver(SoundDriverType value) { configDriver = value; }
 	static void setFrequency(unsigned long value) { currentSettings.configFrequency = value; }
 	static void setBitRate(unsigned long value) { currentSettings.configBitRate = value; }
-	static void setBufferLevel(unsigned long value) { currentSettings.configBufferLevel = value; }
+	static void setBufferLevel(unsigned long value) { currentSettings.configBufferLevel = value; xaudioUpdateBufferLevels(value); }
 	static void setBufferFPS(unsigned long value) { currentSettings.configBufferFPS = value; }
 	static void setBackendFPS(unsigned long value) { currentSettings.configBackendFPS = value; }
 	static void setDisallowSleepXA2(bool value) { currentSettings.configDisallowSleepXA2 = value; };

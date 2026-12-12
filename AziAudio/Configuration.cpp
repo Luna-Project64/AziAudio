@@ -197,7 +197,12 @@ void Configuration::LoadDefaults()
 	setVolume(0);
 	setFrequency(44100);
 	setBitRate(16);
+#ifdef DOWS
+	// On my PC, 3 caused horrible crackling
+	setBufferLevel(4);
+#else
 	setBufferLevel(3);
+#endif
 	setBufferFPS(45);
 	setBackendFPS(90);
 	setDisallowSleepDS8(false);
