@@ -44,7 +44,7 @@ include_directories(
     ../AziAudio
     ../AziAudio/Mupen64plusHLE
     faudio/include
-    sdl-release/include/SDL3
+    ../../sdl-release/include
 )
 
 # TODO: enable LTO for Release when ready.
