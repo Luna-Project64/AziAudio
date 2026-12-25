@@ -318,6 +318,12 @@ EXPORT void CALL AiLenChanged(void)
 	snd->AI_LenChanged(AudioInfo.RDRAM + address, length);
 }
 
+extern "C" EXPORT void CALL LunaAiSamples(const u8 *samples, u32 length)
+{
+	if (snd != NULL)
+		snd->AI_AddSamples(const_cast<u8 *>(samples), length);
+}
+
 EXPORT u32 CALL AiReadLength(void) {
 	if (snd == NULL)
 		return 0;

@@ -40,6 +40,7 @@ public:
 
 	void AI_SetFrequency(u32 Frequency);
 	void AI_LenChanged(u8 *start, u32 length);
+	void AI_AddSamples(u8 *start, u32 length);
 	u32 AI_ReadLength();
 	void AI_Startup();
 	void AI_Shutdown();

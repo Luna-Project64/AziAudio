@@ -107,6 +107,29 @@ void SoundDriver::AI_LenChanged(u8 *start, u32 length)
 	}
 #endif
 }
+
+void SoundDriver::AI_AddSamples(u8 *start, u32 length)
+{
+	std::unique_lock lck(m_mutex);
+	if ((*AudioInfo.AI_CONTROL_REG & AI_CONTROL_DMA_ON) != AI_CONTROL_DMA_ON)
+		return;
+
+	for (; length >= 4; length -= 4, start += 4)
+	{
+		while (m_BufferRemaining >= m_MaxBufferSize)
+		{
+			if (!Configuration::getSyncAudio())
+				return;
+			lck.unlock();
+			Sleep(1);
+			lck.lock();
+		}
+		*(u16 *)(m_Buffer + m_CurrentWriteLoc) = *(u16 *)(start + 2);
+		*(u16 *)(m_Buffer + m_CurrentWriteLoc + 2) = *(u16 *)start;
+		m_CurrentWriteLoc = (m_CurrentWriteLoc + 4) % m_MaxBufferSize;
+		m_BufferRemaining += 4;
+	}
+}
 //WaveOut test;
 void SoundDriver::AI_SetFrequency(u32 Frequency)
 {
