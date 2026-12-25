@@ -31,6 +31,7 @@ public:
 	// Buffer Management methods
 	u32 LoadAiBuffer(u8 *start, u32 length); // Reads in length amount of audio bytes
 	void BufferAudio();
+	bool HasSamples(u32 length); // True if LoadAiBuffer can return length bytes without adding silence
 
 	// Sound Driver Factory method
 	static SoundDriver* SoundDriverFactory();
@@ -48,6 +49,8 @@ public:
 	void AI_Update(Boolean Wait);
 
 protected:
+	virtual void OnSamplesAdded() {}; // Called on the emulation thread
+
 	// Temporary (to allow for incremental development)
 	bool m_audioIsInitialized;
 	bool m_isValid;

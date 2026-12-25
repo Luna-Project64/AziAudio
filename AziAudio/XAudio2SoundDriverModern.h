@@ -64,6 +64,7 @@ public:
 	// Buffer Functions for the Audio Code
 	void SetFrequency(u32 Frequency);           // Sets the Nintendo64 Game Audio Frequency
 	void PlayBuffer(u8* data, int bufferSize);
+	bool AI_NeedsStandardFrequency() { return false; }
 
 	// Management functions
 	void AiUpdate(BOOL Wait);
@@ -81,6 +82,7 @@ protected:
 
 	bool dllInitialized;
 	static DWORD WINAPI AudioThreadProc(LPVOID lpParameter);
+	void OnSamplesAdded();
 
 private:
 	int    iCurFrequency = 0;

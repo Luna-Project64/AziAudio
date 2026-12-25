@@ -276,7 +276,9 @@ EXPORT void CALL AiDacrateChanged(int SystemType) {
 	}
 	Frequency = video_clock / (Dacrate + 1);
 #if 1
-	if ((Frequency > 7000) && (Frequency < 9000))
+	if (!snd->AI_NeedsStandardFrequency())
+		{}
+	else if ((Frequency > 7000) && (Frequency < 9000))
 		Frequency = 8000;
 	else if ((Frequency > 10000) && (Frequency < 12000))
 		Frequency = 11025;

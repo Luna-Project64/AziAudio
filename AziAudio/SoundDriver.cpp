@@ -106,6 +106,7 @@ void SoundDriver::AI_LenChanged(u8 *start, u32 length)
 		}
 	}
 #endif
+	OnSamplesAdded();
 }
 
 void SoundDriver::AI_AddSamples(u8 *start, u32 length)
@@ -129,7 +130,17 @@ void SoundDriver::AI_AddSamples(u8 *start, u32 length)
 		m_CurrentWriteLoc = (m_CurrentWriteLoc + 4) % m_MaxBufferSize;
 		m_BufferRemaining += 4;
 	}
+	lck.unlock();
+	OnSamplesAdded();
 }
+
+bool SoundDriver::HasSamples(u32 length)
+{
+	std::lock_guard lck(m_mutex);
+	BufferAudio();
+	return m_BufferRemaining >= length;
+}
+
 //WaveOut test;
 void SoundDriver::AI_SetFrequency(u32 Frequency)
 {
