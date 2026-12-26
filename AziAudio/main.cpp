@@ -116,6 +116,8 @@ EXPORT void CALL DllTest(HWND hParent) {
 // Note: We call CloseDLL just in case the audio plugin was already initialized...
 AUDIO_INFO AudioInfo;
 u32 Dacrate = 0;
+static bool bStreamAudio = false;
+static bool IsStreamAudioEnabled();
 
 EXPORT Boolean CALL InitiateAudio(AUDIO_INFO Audio_Info) {
 	if (!executor)
@@ -220,6 +222,7 @@ EXPORT void CALL ProcessAList(void) {
 EXPORT void CALL RomOpen(void) 
 {
 	DEBUG_OUTPUT("Call: RomOpen()\n");
+	bStreamAudio = IsStreamAudioEnabled();
 	if (snd == NULL)
 		return;
 	//snd->AI_ResetAudio();
@@ -275,6 +278,7 @@ EXPORT void CALL AiDacrateChanged(int SystemType) {
 		case SYSTEM_MPAL:  video_clock = 48628316; break;
 	}
 	Frequency = video_clock / (Dacrate + 1);
+	snd->AI_SetStreaming(bStreamAudio);
 #if 1
 	if (!snd->AI_NeedsStandardFrequency())
 		{}
@@ -350,6 +354,7 @@ char gPluginConfigDir[MAX_PATH]{};
 namespace Zilmar
 {
 	short Set_PluginConfigDir = 0;
+	short Set_StreamAudio = 0;
 	enum SettingLocation
 	{
 		SettingType_ConstString = 0,
@@ -414,6 +419,11 @@ namespace Zilmar
 	}
 }
 
+static bool IsStreamAudioEnabled()
+{
+	return Zilmar::Set_StreamAudio != 0 && Zilmar::GetSystemSetting(Zilmar::Set_StreamAudio) != 0;
+}
+
 extern "C" EXPORT void CALL SetSettingInfo(Zilmar::PLUGIN_SETTINGS* info)
 {
 	Zilmar::g_PluginSettings = *info;
@@ -426,6 +436,7 @@ extern "C" EXPORT void CALL SetSettingInfo2(Zilmar::PLUGIN_SETTINGS2* info)
 
 extern "C" EXPORT void CALL PluginLoaded(void)
 {
+	Zilmar::Set_StreamAudio = Zilmar::FindSystemSettingId("Stream Audio");
 	int pluginConfigDir = Zilmar::FindSystemSettingId("Config Base Dir");
 	if (pluginConfigDir)
 	{

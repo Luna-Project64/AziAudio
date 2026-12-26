@@ -263,7 +263,7 @@ void XAudio2SoundDriverModern::SetFrequency(u32 Frequency)
 
 void XAudio2SoundDriverModern::OnSamplesAdded()
 {
-	if (g_queued.load(std::memory_order_relaxed) < QUEUE_TARGET.load(std::memory_order_relaxed) && HasSamples(cacheSize))
+	if (m_isStreaming.load(std::memory_order_relaxed) && g_queued.load(std::memory_order_relaxed) < QUEUE_TARGET.load(std::memory_order_relaxed) && HasSamples(cacheSize))
 		WakeAudioThread();
 }
 
@@ -297,7 +297,7 @@ DWORD WINAPI XAudio2SoundDriverModern::AudioThreadProc(LPVOID lpParameter)
 			continue;
 		}
 
-		if (g_queued.load(std::memory_order_relaxed) > 1 && !driver->HasSamples(cacheSize))
+		if (driver->m_isStreaming.load(std::memory_order_relaxed) && g_queued.load(std::memory_order_relaxed) > 1 && !driver->HasSamples(cacheSize))
 		{
 			g_wakeGen.wait(gen);
 			continue;

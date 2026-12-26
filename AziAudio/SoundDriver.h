@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include <atomic>
 #include <mutex>
 
 /* strcpy() */
@@ -42,6 +43,7 @@ public:
 	void AI_SetFrequency(u32 Frequency);
 	void AI_LenChanged(u8 *start, u32 length);
 	void AI_AddSamples(u8 *start, u32 length);
+	void AI_SetStreaming(bool Streaming) { m_isStreaming.store(Streaming, std::memory_order_relaxed); }
 	u32 AI_ReadLength();
 	void AI_Startup();
 	void AI_Shutdown();
@@ -50,6 +52,8 @@ public:
 
 protected:
 	virtual void OnSamplesAdded() {}; // Called on the emulation thread
+
+	std::atomic<bool> m_isStreaming{false}; // The game gets its audio through AI_AddSamples
 
 	// Temporary (to allow for incremental development)
 	bool m_audioIsInitialized;

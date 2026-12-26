@@ -33,6 +33,7 @@ public:
 	// Audio Spec interface methods (new)
 	virtual void AI_SetFrequency(u32 Frequency) = 0;
 	virtual bool AI_NeedsStandardFrequency() { return true; }
+	virtual void AI_SetStreaming(bool Streaming) {}
 	virtual void AI_LenChanged(u8 *start, u32 length) = 0;
 	virtual void AI_AddSamples(u8 *start, u32 length) { AI_LenChanged(start, length); }
 	virtual u32 AI_ReadLength() = 0;
