@@ -61,7 +61,14 @@ void QueueExecutor::stopWait()
     executor_.join();
 }
 
+#ifdef DOWS
+extern "C" void dows_thread_init();
+#endif
+
 void QueueExecutor::loop() {
+#ifdef DOWS
+    dows_thread_init();
+#endif
     std::unique_lock<std::mutex> lck(mutex_);
     while (running_) {
         if (!hasPendingTasksForExecutor())

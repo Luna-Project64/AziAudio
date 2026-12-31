@@ -40,6 +40,10 @@ typedef struct SDLAudioDevice
 
 /* Mixer Thread */
 
+#ifdef DOWS
+extern void dows_thread_init(void);
+#endif
+
 static void FAudio_INTERNAL_MixCallback(
 	void *userdata,
 	SDL_AudioStream *stream,
@@ -47,6 +51,11 @@ static void FAudio_INTERNAL_MixCallback(
 	int total_amount
 ) {
 	SDLAudioDevice *dev = (SDLAudioDevice*) userdata;
+
+#ifdef DOWS
+	/* SDL made this thread, mixing uses Win32 heap and locks */
+	dows_thread_init();
+#endif
 
 	if (!dev->audio->active)
 	{
