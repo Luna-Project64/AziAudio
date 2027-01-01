@@ -24,6 +24,7 @@
 
 #include "windows.h"
 #include "objbase.h"
+#include "dows.h"
 // #include "mmdeviceapi.h"
 
 #include "initguid.h"
@@ -1738,22 +1739,19 @@ static HRESULT WINAPI IXAudio2Impl_CreateSubmixVoice(IXAudio2 *iface,
 static HRESULT WINAPI IXAudio2Impl_CreateMasteringVoice(IXAudio2 *iface,
         IXAudio2MasteringVoice **ppMasteringVoice, UINT32 inputChannels,
         UINT32 inputSampleRate, UINT32 flags,
-#if XAUDIO2_VER >= 8
-        const WCHAR *deviceId,
-#else
-        UINT32 index,
-#endif
-        const XAUDIO2_EFFECT_CHAIN *pEffectChain
-#if XAUDIO2_VER >= 8
-        , AUDIO_STREAM_CATEGORY streamCategory
-#endif
-        )
+        const WCHAR *deviceId, const XAUDIO2_EFFECT_CHAIN *pEffectChain,
+        AUDIO_STREAM_CATEGORY streamCategory)
 {
     IXAudio2Impl *This = impl_from_IXAudio2(iface);
     FAudioEffectChain *chain;
+    uint32_t device = 0;
+    HRESULT hr;
 
     TRACE("(%p)->(%p, %u, %u, 0x%x, %p)\n", This,
             ppMasteringVoice, inputChannels, inputSampleRate, flags, pEffectChain);
+
+    if (deviceId && deviceId[0] && !(device = dows_audio_endpoint_sdl_id(deviceId)))
+        return XAUDIO2_E_DEVICE_INVALIDATED;
 
     chain = wrap_effect_chain(pEffectChain);
 #if XAUDIO2_VER >= 8
@@ -1777,18 +1775,17 @@ static HRESULT WINAPI IXAudio2Impl_CreateMasteringVoice(IXAudio2 *iface,
 
     This->mst.effect_chain = chain;
 
-#if XAUDIO2_VER >= 8
-    TRACE("device id %s, category %#x\n", debugstr_w(deviceId), streamCategory);
+    TRACE("device id %s, sdl id %u\n", debugstr_w(deviceId), device);
 
-    FAudio_CreateMasteringVoice8(This->faudio, &This->mst.faudio_voice, inputChannels,
-            inputSampleRate, flags, NULL /* TODO: (uint16_t*)deviceId */,
-            This->mst.effect_chain, (FAudioStreamCategory)streamCategory);
-#else
-    TRACE("device index %u\n", index);
-
-    FAudio_CreateMasteringVoice(This->faudio, &This->mst.faudio_voice, inputChannels,
-            inputSampleRate, flags, index, This->mst.effect_chain);
-#endif
+    hr = FAudio_CreateMasteringVoiceByPlatformIDEXT(This->faudio, &This->mst.faudio_voice, inputChannels,
+            inputSampleRate, flags, device, This->mst.effect_chain);
+    if(FAILED(hr)){
+        free_effect_chain(This->mst.effect_chain);
+        This->mst.effect_chain = NULL;
+        *ppMasteringVoice = NULL;
+        LeaveCriticalSection(&This->mst.lock);
+        return hr;
+    }
 
     This->mst.in_use = TRUE;
 

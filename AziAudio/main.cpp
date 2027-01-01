@@ -93,7 +93,15 @@ EXPORT void CALL DllConfig(HWND hParent)
 {
 #if defined(_WIN32) && !defined(_XBOX) || defined(DOWS)
 	SoundDriverType currentDriver = Configuration::getDriver();
+	const std::string currentDevice = Configuration::getDevice();
 	Configuration::ConfigDialog(hParent);
+	if (executor != NULL && currentDevice != Configuration::getDevice())
+	{
+		executor->async([]() {
+			if (snd != NULL)
+				snd->OutputDeviceChanged();
+		});
+	}
 	if (currentDriver != Configuration::getDriver())
 	{
 		bBackendChanged = true;
@@ -140,6 +148,7 @@ EXPORT Boolean CALL InitiateAudio(AUDIO_INFO Audio_Info) {
 		executor->async([]() {
 			snd->AI_Shutdown();
 			delete snd;
+			snd = NULL;
 		});
 	}
 

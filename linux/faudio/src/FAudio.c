@@ -699,6 +699,33 @@ uint32_t FAudio_CreateMasteringVoice(
 	uint32_t DeviceIndex,
 	const FAudioEffectChain *pEffectChain
 ) {
+	uint32_t PlatformDeviceID;
+
+	if (FAudio_PlatformGetDeviceID(DeviceIndex, &PlatformDeviceID) != 0)
+	{
+		return FAUDIO_E_INVALID_CALL;
+	}
+
+	return FAudio_CreateMasteringVoiceByPlatformIDEXT(
+		audio,
+		ppMasteringVoice,
+		InputChannels,
+		InputSampleRate,
+		Flags,
+		PlatformDeviceID,
+		pEffectChain
+	);
+}
+
+uint32_t FAudio_CreateMasteringVoiceByPlatformIDEXT(
+	FAudio *audio,
+	FAudioMasteringVoice **ppMasteringVoice,
+	uint32_t InputChannels,
+	uint32_t InputSampleRate,
+	uint32_t Flags,
+	uint32_t PlatformDeviceID,
+	const FAudioEffectChain *pEffectChain
+) {
 	LOG_API_ENTER(audio)
 
 	/* For now we only support one allocated master voice at a time */
@@ -707,18 +734,15 @@ uint32_t FAudio_CreateMasteringVoice(
 	if (	InputChannels == FAUDIO_DEFAULT_CHANNELS ||
 		InputSampleRate == FAUDIO_DEFAULT_SAMPLERATE	)
 	{
-		FAudioDeviceDetails details;
-		if (FAudio_GetDeviceDetails(audio, DeviceIndex, &details) != 0)
-		{
-			return FAUDIO_E_INVALID_CALL;
-		}
+		FAudioWaveFormatExtensible format;
+		FAudio_PlatformGetDeviceFormat(PlatformDeviceID, &format);
 		if (InputChannels == FAUDIO_DEFAULT_CHANNELS)
 		{
-			InputChannels = details.OutputFormat.Format.nChannels;
+			InputChannels = format.Format.nChannels;
 		}
 		if (InputSampleRate == FAUDIO_DEFAULT_SAMPLERATE)
 		{
-			InputSampleRate = details.OutputFormat.Format.nSamplesPerSec;
+			InputSampleRate = format.Format.nSamplesPerSec;
 		}
 	}
 
@@ -764,7 +788,7 @@ uint32_t FAudio_CreateMasteringVoice(
 	FAudio_PlatformInit(
 		audio,
 		audio->initFlags,
-		DeviceIndex,
+		PlatformDeviceID,
 		&audio->mixFormat,
 		&audio->updateSize,
 		&audio->platform

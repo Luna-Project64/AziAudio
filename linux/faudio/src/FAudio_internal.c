@@ -1478,6 +1478,32 @@ static void FAUDIOCALL FAudio_INTERNAL_GenerateOutput(FAudio *audio, float *outp
 	LOG_FUNC_EXIT(audio)
 }
 
+void FAudio_INTERNAL_RaiseCriticalError(FAudio *audio, uint32_t error)
+{
+	LinkedList *list;
+	FAudioEngineCallback *callback;
+
+	LOG_FUNC_ENTER(audio)
+	FAudio_PlatformLockMutex(audio->callbackLock);
+	LOG_MUTEX_LOCK(audio, audio->callbackLock)
+	list = audio->callbacks;
+	while (list != NULL)
+	{
+		callback = (FAudioEngineCallback*) list->entry;
+		if (callback->OnCriticalError != NULL)
+		{
+			callback->OnCriticalError(
+				callback,
+				error
+			);
+		}
+		list = list->next;
+	}
+	FAudio_PlatformUnlockMutex(audio->callbackLock);
+	LOG_MUTEX_UNLOCK(audio, audio->callbackLock)
+	LOG_FUNC_EXIT(audio)
+}
+
 void FAudio_INTERNAL_UpdateEngine(FAudio *audio, float *output)
 {
 	LOG_FUNC_ENTER(audio)

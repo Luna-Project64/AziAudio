@@ -16,6 +16,20 @@
 
 #include "SoundDriver.h"
 #include <xaudio2.h>
+#include <atomic>
+#include <chrono>
+#include <memory>
+#include <string>
+#include <vector>
+
+class DeviceWatcher;
+class XAudio2SoundDriverModern;
+
+struct OutputDevice
+{
+	std::string id;
+	std::string name;
+};
 
 class VoiceCallbackModern : public IXAudio2VoiceCallback
 {
@@ -47,6 +61,16 @@ public:
 	*/
 };
 
+class EngineCallbackModern : public IXAudio2EngineCallback
+{
+public:
+	void __stdcall OnProcessingPassStart() {}
+	void __stdcall OnProcessingPassEnd() {}
+	void __stdcall OnCriticalError(HRESULT Error);
+
+	XAudio2SoundDriverModern *driver = NULL;
+};
+
 class XAudio2SoundDriverModern :
 	public SoundDriver
 {	
@@ -58,12 +82,12 @@ public:
 	BOOL Initialize();
 	void DeInitialize();
 
-	BOOL Setup();
+	BOOL Setup(const std::string &device); // Empty for the default device
 	void Teardown();
 
 	// Buffer Functions for the Audio Code
 	void SetFrequency(u32 Frequency);           // Sets the Nintendo64 Game Audio Frequency
-	void PlayBuffer(u8* data, int bufferSize);
+	void PlayBuffer(IXAudio2SourceVoice *voice, u8* data, int bufferSize);
 	bool AI_NeedsStandardFrequency() { return !m_isStreaming.load(std::memory_order_relaxed); }
 
 	// Management functions
@@ -71,9 +95,14 @@ public:
 	void StopAudio();							// Stops the Audio PlayBack (as if paused)
 	void StartAudio();							// Starts the Audio PlayBack (as if unpaused)
 	void StopAudioThread();
-	void StartAudioThread();
+	void StartAudioThread(std::chrono::steady_clock::time_point retryAt);
 
 	void SetVolume(u32 volume);
+	void OutputDeviceChanged();
+	void OnDeviceAvailable();
+	void OnEngineLost();
+
+	static std::vector<OutputDevice> EnumDevices();
 
 	static SoundDriverInterface* CreateSoundDriver() { return new XAudio2SoundDriverModern(); }
 	static bool ValidateDriver();
@@ -85,9 +114,17 @@ protected:
 	void OnSamplesAdded();
 
 private:
-	int    iCurFrequency = 0;
+	void Reconcile();
+	void QueueReconcile(bool deviceChanged);
+
+	std::unique_ptr<DeviceWatcher> m_watcher; // Only while there is no output
+	std::string m_openDevice;
+	std::atomic<bool> m_engineLost{false};
+	u32    m_requestedFrequency = 0; // 0 when there is nothing to play
+	int    m_openAttempts = 0;
+	u32    iCurFrequency = 0;
 	HANDLE hAudioThread;
-	bool   bStopAudioThread;
+	std::atomic<bool> bStopAudioThread;
 };
 
 /*

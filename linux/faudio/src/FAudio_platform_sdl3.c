@@ -34,6 +34,7 @@ typedef struct SDLAudioDevice
 {
 	FAudio *audio;
 	SDL_AudioStream *stream;
+	SDL_AudioDeviceID logicalID;
 	float *stagingBuffer;
 	size_t stagingLen;
 } SDLAudioDevice;
@@ -74,6 +75,44 @@ static void FAudio_INTERNAL_MixCallback(
 		);
 		additional_amount -= (int)dev->stagingLen;
 	}
+}
+
+static bool SDLCALL FAudio_INTERNAL_DeviceEventWatch(
+	void *userdata,
+	SDL_Event *event
+) {
+	SDLAudioDevice *dev = (SDLAudioDevice*) userdata;
+
+	if (	event->type == SDL_EVENT_AUDIO_DEVICE_REMOVED &&
+		event->adevice.which == dev->logicalID	)
+	{
+#ifdef DOWS
+		dows_thread_init();
+#endif
+		FAudio_INTERNAL_RaiseCriticalError(
+			dev->audio,
+			FAUDIO_E_DEVICE_INVALIDATED
+		);
+	}
+	return true;
+}
+
+static bool FAudio_INTERNAL_IsDeviceConnected(SDL_AudioDeviceID devID)
+{
+	int i, devcount;
+	bool found = false;
+	SDL_AudioDeviceID *devs = SDL_GetAudioPlaybackDevices(&devcount);
+
+	if (devs == NULL)
+	{
+		return false;
+	}
+	for (i = 0; i < devcount && !found; i += 1)
+	{
+		found = (devs[i] == devID);
+	}
+	SDL_free(devs);
+	return found;
 }
 
 /* Platform Functions */
@@ -162,7 +201,7 @@ void FAudio_PlatformRelease()
 void FAudio_PlatformInit(
 	FAudio *audio,
 	uint32_t flags,
-	uint32_t deviceIndex,
+	uint32_t platformDeviceID,
 	FAudioWaveFormatExtensible *mixFormat,
 	uint32_t *updateSize,
 	void** platformDevice
@@ -193,19 +232,10 @@ void FAudio_PlatformInit(
 		wantSamples = spec.freq / 100;
 	}
 
-	if (deviceIndex == 0)
+	devID = platformDeviceID;
+	if (devID == 0)
 	{
 		devID = SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK;
-	}
-	else
-	{
-		int devcount;
-		SDL_AudioDeviceID *devs = SDL_GetAudioPlaybackDevices(&devcount);
-
-		/* Bounds checking is done before this function is called */
-		devID = devs[deviceIndex - 1];
-
-		SDL_free(devs);
 	}
 
 	result = (SDLAudioDevice*) SDL_malloc(sizeof(SDLAudioDevice));
@@ -220,6 +250,25 @@ void FAudio_PlatformInit(
 		FAudio_INTERNAL_MixCallback,
 		result
 	);
+	if (result->stream == NULL)
+	{
+		SDL_Log("SDL_OpenAudioDeviceStream failed: %s", SDL_GetError());
+		SDL_free(result->stagingBuffer);
+		SDL_free(result);
+		*platformDevice = NULL;
+		return;
+	}
+	result->logicalID = SDL_GetAudioStreamDevice(result->stream);
+
+	/* The device may be lost before the watch is there to see it */
+	if (!SDL_AddEventWatch(FAudio_INTERNAL_DeviceEventWatch, result) ||
+		(platformDeviceID != 0 && !FAudio_INTERNAL_IsDeviceConnected(platformDeviceID))	)
+	{
+		SDL_Log("Audio device was lost while opening");
+		FAudio_PlatformQuit(result);
+		*platformDevice = NULL;
+		return;
+	}
 
 	/* Write up the received format for the engine */
 	WriteWaveFormatExtensible(
@@ -234,13 +283,15 @@ void FAudio_PlatformInit(
 	*platformDevice = result;
 
 	/* Start the thread! */
-	SDL_ResumeAudioDevice(SDL_GetAudioStreamDevice(result->stream));
+	SDL_ResumeAudioDevice(result->logicalID);
 }
 
 void FAudio_PlatformQuit(void* platformDevice)
 {
 	SDLAudioDevice *dev = (SDLAudioDevice*) platformDevice;
-	SDL_AudioDeviceID devID = SDL_GetAudioStreamDevice(dev->stream);
+	SDL_AudioDeviceID devID = dev->logicalID;
+
+	SDL_RemoveEventWatch(FAudio_INTERNAL_DeviceEventWatch, dev);
 	SDL_DestroyAudioStream(dev->stream);
 	SDL_CloseAudioDevice(devID);
 	SDL_free(dev->stagingBuffer);
@@ -261,13 +312,99 @@ uint32_t FAudio_PlatformGetDeviceCount()
 
 void FAudio_UTF8_To_UTF16(const char *src, uint16_t *dst, size_t len);
 
+void FAudio_PlatformGetDeviceFormat(
+	uint32_t platformDeviceID,
+	FAudioWaveFormatExtensible *format
+) {
+	const char *envvar;
+	int channels, rate;
+	SDL_AudioSpec spec;
+
+	if (platformDeviceID == 0)
+	{
+		platformDeviceID = SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK;
+	}
+
+	/* Environment variables take precedence over all possible values */
+	envvar = SDL_GetHint("SDL_AUDIO_FREQUENCY");
+	if (envvar != NULL)
+	{
+		rate = SDL_atoi(envvar);
+	}
+	else
+	{
+		rate = 0;
+	}
+	envvar = SDL_GetHint("SDL_AUDIO_CHANNELS");
+	if (envvar != NULL)
+	{
+		channels = SDL_atoi(envvar);
+	}
+	else
+	{
+		channels = 0;
+	}
+
+	/* Get the device format from the OS */
+	if (!SDL_GetAudioDeviceFormat(platformDeviceID, &spec, NULL))
+	{
+		SDL_zero(spec);
+	}
+	if ((spec.freq > 0) && (rate <= 0))
+	{
+		rate = spec.freq;
+	}
+	if ((spec.channels > 0) && (spec.channels < 9) && (channels <= 0))
+	{
+		channels = spec.channels;
+	}
+
+	/* If we make it all the way here with no format, hardcode a sane one */
+	if (rate <= 0)
+	{
+		rate = 48000;
+	}
+	if (channels <= 0)
+	{
+		channels = 2;
+	}
+
+	/* Write the format, finally. */
+	WriteWaveFormatExtensible(
+		format,
+		channels,
+		rate,
+		&DATAFORMAT_SUBTYPE_PCM
+	);
+}
+
+uint32_t FAudio_PlatformGetDeviceID(uint32_t index, uint32_t *platformDeviceID)
+{
+	int devcount;
+	SDL_AudioDeviceID *devs;
+
+	*platformDeviceID = 0;
+	if (index == 0)
+	{
+		return 0;
+	}
+
+	devs = SDL_GetAudioPlaybackDevices(&devcount);
+	if (devs == NULL || index > (uint32_t) devcount)
+	{
+		SDL_free(devs);
+		return FAUDIO_E_INVALID_CALL;
+	}
+	*platformDeviceID = devs[index - 1];
+	SDL_free(devs);
+	return 0;
+}
+
 uint32_t FAudio_PlatformGetDeviceDetails(
 	uint32_t index,
 	FAudioDeviceDetails *details
 ) {
 	const char *name, *envvar;
-	int channels, rate;
-	SDL_AudioSpec spec;
 	int devcount;
 	SDL_AudioDeviceID *devs;
 
@@ -310,68 +447,11 @@ uint32_t FAudio_PlatformGetDeviceDetails(
 		sizeof(details->DisplayName)
 	);
 
-	/* Environment variables take precedence over all possible values */
-	envvar = SDL_GetHint("SDL_AUDIO_FREQUENCY");
-	if (envvar != NULL)
-	{
-		rate = SDL_atoi(envvar);
-	}
-	else
-	{
-		rate = 0;
-	}
-	envvar = SDL_GetHint("SDL_AUDIO_CHANNELS");
-	if (envvar != NULL)
-	{
-		channels = SDL_atoi(envvar);
-	}
-	else
-	{
-		channels = 0;
-	}
-
-	/* Get the device format from the OS */
-	if (index == 0)
-	{
-		if (!SDL_GetAudioDeviceFormat(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, NULL))
-		{
-			SDL_zero(spec);
-		}
-	}
-	else
-	{
-		if (!SDL_GetAudioDeviceFormat(devs[index - 1], &spec, NULL))
-		{
-			SDL_zero(spec);
-		}
-	}
-	SDL_free(devs);
-	if ((spec.freq > 0) && (rate <= 0))
-	{
-		rate = spec.freq;
-	}
-	if ((spec.channels > 0) && (spec.channels < 9) && (channels <= 0))
-	{
-		channels = spec.channels;
-	}
-
-	/* If we make it all the way here with no format, hardcode a sane one */
-	if (rate <= 0)
-	{
-		rate = 48000;
-	}
-	if (channels <= 0)
-	{
-		channels = 2;
-	}
-
-	/* Write the format, finally. */
-	WriteWaveFormatExtensible(
-		&details->OutputFormat,
-		channels,
-		rate,
-		&DATAFORMAT_SUBTYPE_PCM
+	FAudio_PlatformGetDeviceFormat(
+		(index == 0) ? 0 : devs[index - 1],
+		&details->OutputFormat
 	);
+	SDL_free(devs);
 	return 0;
 }
 

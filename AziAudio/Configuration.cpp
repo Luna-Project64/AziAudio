@@ -15,6 +15,9 @@
 #include "resource.h"
 #include "SoundDriverInterface.h"
 #include "SoundDriverFactory.h"
+#ifdef ENABLE_BACKEND_XAUDIO2
+#include "XAudio2SoundDriverModern.h"
+#endif
 
 #if defined(_WIN32) || defined(DOWS)
 #include <windows.h>
@@ -29,10 +32,8 @@ extern SoundDriverInterface *snd;
 
 unsigned long Configuration::configVolume;
 char Configuration::configAudioLogFolder[MAX_FOLDER_LENGTH];
-/* TODO: Enable device selection...  is this even possible across multiple API implementations? */
-#if 0 /* Disable Device Configuration */
-LPGUID Configuration::configDevice;
-#endif
+std::string Configuration::configDevice;
+std::mutex Configuration::configDeviceMutex;
 Settings Configuration::currentSettings;
 SoundDriverType Configuration::configDriver;
 
@@ -100,7 +101,7 @@ INT_PTR CALLBACK SettingsProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam
 void Configuration::LoadSettings()
 {
 	size_t file_size = 0;
-	unsigned char azicfg[256];
+	unsigned char azicfg[512];
 	FILE *file;
 	auto configFile = ConfigFilePath();
 	file = fopen(configFile.c_str(), "rb");
@@ -136,6 +137,7 @@ void Configuration::LoadSettings()
 		if (azicfg[8] > 0) 	setBackendFPS(azicfg[8]);
 		setDisallowSleepXA2((azicfg[9] != 0x00) ? true : false);
 		setDisallowSleepDS8((azicfg[10] != 0x00) ? true : false);
+		setDevice(std::string((const char *)&azicfg[12], azicfg[11]));
 	}
 	if (SoundDriverFactory::DriverExists(configDriver) == false)
 	{
@@ -159,6 +161,10 @@ void Configuration::SaveSettings()
 		fprintf(file, "%c", getBackendFPS());
 		fprintf(file, "%c", getDisallowSleepXA2());
 		fprintf(file, "%c", getDisallowSleepDS8());
+		const std::string device = getDevice();
+		const size_t deviceLength = device.size() <= 255 ? device.size() : 0;
+		fputc((int)deviceLength, file);
+		fwrite(device.data(), 1, deviceLength, file);
 		fclose(file);
 	}
 }
@@ -188,6 +194,7 @@ void Configuration::LoadDefaults()
 		printf("Unable to enumerate DirectSound devices\n");
 	}
 #endif
+	setDevice("");
 	configVolume = 0; /* 0:  max volume; 100:  min volume */
 	EnumDriverCount = SoundDriverFactory::EnumDrivers(EnumDriverType, 10); // TODO: This needs to be fixed.  10 is an arbitrary number which doesn't meet the 20 set in MAX_FACTORY_DRIVERS
 	setDriver(SoundDriverFactory::DefaultDriver());	
@@ -501,6 +508,50 @@ INT_PTR CALLBACK Configuration::AdvancedProc(HWND hDlg, UINT uMsg, WPARAM wParam
 	return TRUE;
 }
 
+#ifdef ENABLE_BACKEND_XAUDIO2
+static std::vector<OutputDevice> dialogDevices;
+#endif
+
+static SoundDriverType SelectedDriver(HWND hDlg)
+{
+	const int index = (int)SendMessage(GetDlgItem(hDlg, IDC_BACKEND), CB_GETCURSEL, 0, 0);
+	return index >= 0 && index < EnumDriverCount ? EnumDriverType[index] : SND_DRIVER_NOSOUND;
+}
+
+static void FillDeviceList(HWND hDlg, const std::string &selected)
+{
+	HWND combo = GetDlgItem(hDlg, IDC_DEVICE);
+	SendMessage(combo, CB_RESETCONTENT, 0, 0);
+	SendMessage(combo, CB_ADDSTRING, 0, (LPARAM)"Default");
+	SendMessage(combo, CB_SETCURSEL, 0, 0);
+
+	bool supported = false;
+#ifdef ENABLE_BACKEND_XAUDIO2
+	supported = SelectedDriver(hDlg) == SND_DRIVER_XA2_MODERN;
+	dialogDevices.clear();
+	if (supported)
+	{
+		dialogDevices = XAudio2SoundDriverModern::EnumDevices();
+		bool found = selected.empty();
+		for (const auto &device : dialogDevices)
+			found = found || device.id == selected;
+		if (!found)
+			dialogDevices.push_back({ selected, "Saved device (not connected)" });
+
+		for (size_t i = 0; i < dialogDevices.size(); i++)
+		{
+			WCHAR name[512];
+			if (!MultiByteToWideChar(CP_UTF8, 0, dialogDevices[i].name.c_str(), -1, name, 512))
+				name[0] = 0;
+			SendMessageW(combo, CB_ADDSTRING, 0, (LPARAM)name);
+			if (dialogDevices[i].id == selected)
+				SendMessage(combo, CB_SETCURSEL, i + 1, 0);
+		}
+	}
+#endif
+	EnableWindow(combo, supported);
+}
+
 INT_PTR CALLBACK Configuration::SettingsProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
 	int x;
@@ -509,14 +560,13 @@ INT_PTR CALLBACK Configuration::SettingsProc(HWND hDlg, UINT uMsg, WPARAM wParam
 	case WM_INITDIALOG:
 		SendMessage(GetDlgItem(hDlg, IDC_DEVICE), CB_RESETCONTENT, 0, 0);
 		SendMessage(GetDlgItem(hDlg, IDC_BACKEND), CB_RESETCONTENT, 0, 0);
-		SendMessage(GetDlgItem(hDlg, IDC_DEVICE), CB_ADDSTRING, 0, (LPARAM)(char *)"Default");
-		SendMessage(GetDlgItem(hDlg, IDC_DEVICE), CB_SETCURSEL, 0, 0);
 		for (x = 0; x < EnumDriverCount; x++)
 		{
 			SendMessage(GetDlgItem(hDlg, IDC_BACKEND), CB_ADDSTRING, 0, (LPARAM)SoundDriverFactory::GetDriverDescription(EnumDriverType[x]));
 			if (EnumDriverType[x] == configDriver)
 				SendMessage(GetDlgItem(hDlg, IDC_BACKEND), CB_SETCURSEL, x, 0);
 		}
+		FillDeviceList(hDlg, getDevice());
 		SendMessage(GetDlgItem(hDlg, IDC_VOLUME), TBM_SETPOS, TRUE, Configuration::configVolume);
 		SendMessage(GetDlgItem(hDlg, IDC_VOLUME), TBM_SETTICFREQ, 20, 0);
 		SendMessage(GetDlgItem(hDlg, IDC_VOLUME), TBM_SETRANGEMIN, FALSE, 0);
@@ -538,11 +588,23 @@ INT_PTR CALLBACK Configuration::SettingsProc(HWND hDlg, UINT uMsg, WPARAM wParam
 			x = (unsigned long)SendMessage(GetDlgItem(hDlg, IDC_BACKEND), CB_GETCURSEL, 0, 0);
 			if (EnumDriverType[x] != configDriver)
 				configDriver = EnumDriverType[x];
+
+#ifdef ENABLE_BACKEND_XAUDIO2
+			if (SelectedDriver(hDlg) == SND_DRIVER_XA2_MODERN)
+			{
+				x = (int)SendMessage(GetDlgItem(hDlg, IDC_DEVICE), CB_GETCURSEL, 0, 0);
+				setDevice(x > 0 && x <= (int)dialogDevices.size() ? dialogDevices[x - 1].id : "");
+			}
+#endif
 		}
 		break;
 	case WM_COMMAND:
 		switch (LOWORD(wParam))
 		{
+			case IDC_BACKEND:
+				if (HIWORD(wParam) == CBN_SELCHANGE)
+					FillDeviceList(hDlg, getDevice());
+				break;
 			case IDC_MUTE:
 			{
 				if (IsDlgButtonChecked(hDlg, IDC_MUTE))

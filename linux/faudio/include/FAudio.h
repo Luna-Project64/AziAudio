@@ -692,6 +692,23 @@ FAUDIOAPI uint32_t FAudio_CreateMasteringVoice8(
 	FAudioStreamCategory StreamCategory
 );
 
+/* Same as CreateMasteringVoice, but the device is chosen by its identity instead
+ * of its position in a list that changes when devices come and go.
+ *
+ * PlatformDeviceID: SDL_AudioDeviceID, or 0 for the default device.
+ *
+ * Returns FAUDIO_E_DEVICE_INVALIDATED if the device is not connected.
+ */
+FAUDIOAPI uint32_t FAudio_CreateMasteringVoiceByPlatformIDEXT(
+	FAudio *audio,
+	FAudioMasteringVoice **ppMasteringVoice,
+	uint32_t InputChannels,
+	uint32_t InputSampleRate,
+	uint32_t Flags,
+	uint32_t PlatformDeviceID,
+	const FAudioEffectChain *pEffectChain
+);
+
 /* Starts the engine, begins processing the audio graph.
  * Returns 0 on success.
  */

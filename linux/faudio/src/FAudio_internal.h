@@ -570,6 +570,7 @@ void FAudio_INTERNAL_InsertSubmixSorted(
 	FAudioMallocFunc pMalloc
 );
 void FAudio_INTERNAL_UpdateEngine(FAudio *audio, float *output);
+void FAudio_INTERNAL_RaiseCriticalError(FAudio *audio, uint32_t error);
 void FAudio_INTERNAL_ResizeDecodeCache(FAudio *audio, uint32_t size);
 void FAudio_INTERNAL_AllocEffectChain(
 	FAudioVoice *voice,
@@ -795,7 +796,7 @@ void FAudio_PlatformRelease(void);
 void FAudio_PlatformInit(
 	FAudio *audio,
 	uint32_t flags,
-	uint32_t deviceIndex,
+	uint32_t platformDeviceID, /* 0 for the default device */
 	FAudioWaveFormatExtensible *mixFormat,
 	uint32_t *updateSize,
 	void** platformDevice
@@ -806,6 +807,11 @@ uint32_t FAudio_PlatformGetDeviceCount(void);
 uint32_t FAudio_PlatformGetDeviceDetails(
 	uint32_t index,
 	FAudioDeviceDetails *details
+);
+uint32_t FAudio_PlatformGetDeviceID(uint32_t index, uint32_t *platformDeviceID);
+void FAudio_PlatformGetDeviceFormat(
+	uint32_t platformDeviceID,
+	FAudioWaveFormatExtensible *format
 );
 
 /* Threading */

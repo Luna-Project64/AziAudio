@@ -67,4 +67,6 @@ target_include_directories(AziAudio PRIVATE
     faudio/include
 )
 
+target_link_libraries(AziAudio PRIVATE dows::mmdevapi dows::combase dows::dows)
+
 dows_target(AziAudio SYM azi.sym RC ../AziAudio/resource.rc)

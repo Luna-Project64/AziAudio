@@ -43,5 +43,6 @@ public:
 	virtual void AI_Update(Boolean Wait) = 0;
 
 	virtual void SetVolume(u32 volume) = 0;
+	virtual void OutputDeviceChanged() {}
 };
 

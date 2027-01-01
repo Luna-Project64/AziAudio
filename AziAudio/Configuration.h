@@ -18,6 +18,8 @@
 
 /* strcpy() */
 #include <string.h>
+#include <mutex>
+#include <string>
 
 extern void xaudioUpdateBufferLevels(unsigned long);
 
@@ -35,7 +37,8 @@ protected:
 	static void SaveSettings();
 	static unsigned long configVolume;
 	static char configAudioLogFolder[MAX_FOLDER_LENGTH];
-	//static LPGUID configDevice;
+	static std::string configDevice;
+	static std::mutex configDeviceMutex;
 	static SoundDriverType configDriver;
 	static Settings currentSettings;
 
@@ -45,6 +48,7 @@ protected:
 	static void setForceSync(bool value)  { currentSettings.configForceSync = value; }
 	static void setVolume(unsigned long value) { configVolume = value; }
 	static void setDriver(SoundDriverType value) { configDriver = value; }
+	static void setDevice(const std::string &value) { std::lock_guard lck(configDeviceMutex); configDevice = value; }
 	static void setFrequency(unsigned long value) { currentSettings.configFrequency = value; }
 	static void setBitRate(unsigned long value) { currentSettings.configBitRate = value; }
 	static void setBufferLevel(unsigned long value) { currentSettings.configBufferLevel = value; xaudioUpdateBufferLevels(value); }
@@ -72,9 +76,7 @@ public:
 		strcpy(retVal, configAudioLogFolder);
 		return retVal;
 	}
-#if 0 /* Disable Device Configuration */
-	static LPGUID getDevice() { return configDevice; }
-#endif
+	static std::string getDevice() { std::lock_guard lck(configDeviceMutex); return configDevice; } // Empty for the default device
 	static SoundDriverType getDriver() { return configDriver; }
 	static unsigned long getFrequency() { return currentSettings.configFrequency; }
 	static unsigned long getBitRate() { return currentSettings.configBitRate; }

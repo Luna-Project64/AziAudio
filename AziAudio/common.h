@@ -34,6 +34,9 @@
 #include <xtl.h>
 #include "../3rd Party/XBox/xbox_depp.h"
 #elif defined(_WIN32) || defined(DOWS)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include <windows.h>
 #include <commctrl.h>
 #endif
