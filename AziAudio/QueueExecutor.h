@@ -22,6 +22,27 @@ public:
     template<typename Fn>
     bool sync(Fn fn)
     {
+        return submitSync(std::move(fn), allowSameThreadExec_);
+    }
+
+    // For tasks that depend on the state of the executor thread, like COM.
+    // Deadlocks if called from a task.
+    template<typename Fn>
+    bool syncToThread(Fn fn)
+    {
+        return submitSync(std::move(fn), false);
+    }
+
+    bool async(Task);
+    void stop(Task = {});
+
+    bool stopAsync(Task = {});
+    void stopWait();
+
+private:
+    template<typename Fn>
+    bool submitSync(Fn fn, bool allowSameThreadExec)
+    {
         bool notify;
         bool executeNow = false;
         std::atomic_flag finished = ATOMIC_FLAG_INIT;
@@ -31,7 +52,7 @@ public:
             if (!canSubmit_)
                 return false;
 
-            if (allowSameThreadExec_ && !hasPendingTasks())
+            if (allowSameThreadExec && !hasPendingTasks())
             {
                 executeNow = true;
                 busy_ = true;
@@ -84,13 +105,6 @@ public:
         return true;
     }
 
-    bool async(Task);
-    void stop(Task = {});
-
-    bool stopAsync(Task = {});
-    void stopWait();
-
-private:
     // currently there is a task that is being executed, either in sync thread or in executor thread
     bool hasPendingTasks() const
     {

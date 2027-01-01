@@ -19,6 +19,9 @@
 #include "QueueExecutor.h"
 //#include "rsp/rsp.h"
 
+#if defined(_WIN32) || defined(DOWS)
+#include <objbase.h>
+#endif
 #include <string.h> // memcpy(), strcpy()
 #include <stdio.h> // needed for configuration
 
@@ -131,7 +134,11 @@ EXPORT Boolean CALL InitiateAudio(AUDIO_INFO Audio_Info) {
 	if (!executor)
 	{
 		executor = new QueueExecutor;
-		executor->start(true);
+		executor->start(true, []() {
+#if defined(_WIN32) || defined(DOWS)
+			CoInitializeEx(NULL, COINIT_MULTITHREADED);
+#endif
+		});
 	}
 
 	static std::once_flag Flag;
@@ -188,13 +195,17 @@ EXPORT Boolean CALL InitiateAudio(AUDIO_INFO Audio_Info) {
 
 EXPORT void CALL CloseDLL(void) {
 	DEBUG_OUTPUT("Call: CloseDLL()\n");
-	if (snd != NULL)
+	if (executor != NULL)
 	{
 		DWORD selfThread = GetCurrentThreadId();
 		executor->stopAsync([=]() {
-			snd->AI_Shutdown();
-			delete snd;
-			snd = NULL;
+			if (snd != NULL)
+			{
+				snd->AI_Shutdown();
+				delete snd;
+				snd = NULL;
+			}
+			CoUninitialize();
 			PostThreadMessage(selfThread, WM_APP + 1, 0, 0);
 		});
 
@@ -244,7 +255,7 @@ EXPORT void CALL RomClosed(void)
 	if (snd == NULL)
 		return;
 
-	executor->sync([]() {
+	executor->syncToThread([]() {
 		if (bBackendChanged == true)
 		{
 			snd->AI_Shutdown();
@@ -309,7 +320,7 @@ EXPORT void CALL AiDacrateChanged(int SystemType) {
 		DEBUG_OUTPUT("Unable to standardize Frequeny!\n");
 #endif
 	DEBUG_OUTPUT("Frequency = %i\n", Frequency);
-	executor->sync([=]() {
+	executor->syncToThread([=]() {
 		snd->AI_SetFrequency(Frequency);
 	});
 }

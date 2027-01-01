@@ -139,38 +139,6 @@ std::vector<OutputDevice> XAudio2SoundDriverModern::EnumDevices()
 	return devices;
 }
 
-class MtaUsage
-{
-public:
-	MtaUsage()
-	{
-		HMODULE ole32 = GetModuleHandleA("ole32.dll");
-		auto increment = (HRESULT (WINAPI *)(void **))GetProcAddress(ole32, "CoIncrementMTAUsage");
-		m_decrement = (HRESULT (WINAPI *)(void *))GetProcAddress(ole32, "CoDecrementMTAUsage");
-		if (increment != NULL && m_decrement != NULL)
-		{
-			if (FAILED(increment(&m_cookie)))
-				m_cookie = NULL;
-			return;
-		}
-
-		CoInitializeEx(NULL, COINIT_MULTITHREADED);
-	}
-
-	~MtaUsage()
-	{
-		if (m_cookie != NULL)
-			m_decrement(m_cookie);
-	}
-
-	MtaUsage(const MtaUsage &) = delete;
-	MtaUsage &operator=(const MtaUsage &) = delete;
-
-private:
-	HRESULT (WINAPI *m_decrement)(void *) = NULL;
-	void *m_cookie = NULL;
-};
-
 // Runs on a system thread
 class DeviceWatcher : public IMMNotificationClient
 {
@@ -225,7 +193,6 @@ public:
 	HRESULT STDMETHODCALLTYPE OnPropertyValueChanged(LPCWSTR, const PROPERTYKEY) { return S_OK; }
 
 private:
-	MtaUsage m_mta;
 	XAudio2SoundDriverModern *m_driver;
 	IMMDeviceEnumerator *m_enumerator = NULL;
 };
@@ -357,7 +324,7 @@ void XAudio2SoundDriverModern::DeInitialize()
 {
 	m_watcher.reset();
 	Teardown();
-	m_requestedFrequency = 0; // The audio thread uses it until it is stopped
+	m_requestedFrequency = 0;
 }
 
 void XAudio2SoundDriverModern::Teardown()

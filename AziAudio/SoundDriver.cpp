@@ -146,8 +146,9 @@ void SoundDriver::AI_SetFrequency(u32 Frequency)
 {
 	m_SamplesPerSecond = Frequency;
 	SetFrequency(Frequency);
+
+	std::lock_guard lck(m_mutex);
 	m_MaxBufferSize = (u32)((Frequency / Configuration::getBufferFPS())) * 4 * Configuration::getBufferLevel();
-	m_BufferRemaining = 0;
 	m_CurrentReadLoc = m_CurrentWriteLoc = m_BufferRemaining = 0;
 	//test.EndWaveOut();
 	//test.BeginWaveOut("D:\\test.wav", 2, 16, m_SamplesPerSecond);
@@ -191,15 +192,19 @@ u32 SoundDriver::AI_ReadLength()
 void SoundDriver::AI_Startup()
 {
 	Initialize();
-	m_AI_DMAPrimaryBytes = m_AI_DMASecondaryBytes = 0;
-	m_AI_DMAPrimaryBuffer = m_AI_DMASecondaryBuffer = NULL;
 
-	m_MaxBufferSize = MAX_SIZE;
-	m_CurrentReadLoc = m_CurrentWriteLoc = m_BufferRemaining = 0;
-	m_DMAEnabled = false;
-	lastReadLength = 0;
-	lastReadCount = 0;
-	lastLength = 0;
+	{
+		std::lock_guard lck(m_mutex);
+		m_AI_DMAPrimaryBytes = m_AI_DMASecondaryBytes = 0;
+		m_AI_DMAPrimaryBuffer = m_AI_DMASecondaryBuffer = NULL;
+
+		m_MaxBufferSize = MAX_SIZE;
+		m_CurrentReadLoc = m_CurrentWriteLoc = m_BufferRemaining = 0;
+		m_DMAEnabled = false;
+		lastReadLength = 0;
+		lastReadCount = 0;
+		lastLength = 0;
+	}
 
 	StartAudio();
 	SetVolume(Configuration::getVolume());
@@ -209,13 +214,14 @@ void SoundDriver::AI_Shutdown()
 {
 	StopAudio();
 	DeInitialize();
-	m_BufferRemaining = 0;
+
+	std::lock_guard lck(m_mutex);
+	m_CurrentReadLoc = m_CurrentWriteLoc = m_BufferRemaining = 0;
 	//test.EndWaveOut();
 }
 
 void SoundDriver::AI_ResetAudio()
 {
-	m_BufferRemaining = 0;
 	if (m_audioIsInitialized == true) AI_Shutdown();
 	DeInitialize();
 	m_audioIsInitialized = false;

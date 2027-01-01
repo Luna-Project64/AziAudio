@@ -15,6 +15,7 @@
 #include "resource.h"
 #include "SoundDriverInterface.h"
 #include "SoundDriverFactory.h"
+#include "QueueExecutor.h"
 #ifdef ENABLE_BACKEND_XAUDIO2
 #include "XAudio2SoundDriverModern.h"
 #endif
@@ -27,6 +28,7 @@ extern HINSTANCE hInstance; // DLL's HINSTANCE
 #include <string>
 
 extern SoundDriverInterface *snd;
+extern QueueExecutor *executor;
 
 // ************* Member Variables *************
 
@@ -96,6 +98,16 @@ static std::string ConfigFilePath()
 INT_PTR CALLBACK ConfigProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam);
 INT_PTR CALLBACK AdvancedProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam);
 INT_PTR CALLBACK SettingsProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam);
+
+static void ApplyVolume(u32 volume)
+{
+	if (executor == NULL)
+		return;
+	executor->async([volume]() {
+		if (snd != NULL)
+			snd->SetVolume(volume);
+	});
+}
 #endif
 
 void Configuration::LoadSettings()
@@ -364,7 +376,7 @@ INT_PTR CALLBACK Configuration::ConfigProc(
 				memcpy(&configDevice, &EnumDeviceGUID[x], sizeof(GUID));
 #endif
 			Configuration::configVolume = SendMessage(GetDlgItem(hDlg, IDC_VOLUME), TBM_GETPOS, 0, 0);
-			snd->SetVolume(Configuration::configVolume);
+			ApplyVolume(Configuration::configVolume);
 
 			x = (int)SendMessage(GetDlgItem(hDlg, IDC_BACKEND), CB_GETCURSEL, 0, 0);
 			if (EnumDriverType[x] != configDriver)
@@ -381,11 +393,11 @@ INT_PTR CALLBACK Configuration::ConfigProc(
 			if (IsDlgButtonChecked(hDlg, IDC_MUTE))
 			{
 				SendMessage(GetDlgItem(hDlg, IDC_VOLUME), TBM_SETPOS, TRUE, 100);
-				snd->SetVolume(100);
+				ApplyVolume(100);
 			}
 			else {
 				SendMessage(GetDlgItem(hDlg, IDC_VOLUME), TBM_SETPOS, TRUE, configVolume);
-				snd->SetVolume(configVolume);
+				ApplyVolume(configVolume);
 			}
 			break;
 		}
@@ -406,7 +418,7 @@ INT_PTR CALLBACK Configuration::ConfigProc(
 				SendMessage(GetDlgItem(hDlg, IDC_MUTE), BM_SETCHECK, BST_UNCHECKED, 0);
 			}
 			configVolume = dwPosition;
-			snd->SetVolume(dwPosition);
+			ApplyVolume(dwPosition);
 		}
 		break;
 	}
@@ -583,7 +595,7 @@ INT_PTR CALLBACK Configuration::SettingsProc(HWND hDlg, UINT uMsg, WPARAM wParam
 	case WM_NOTIFY:
 		if (((NMHDR FAR *) lParam)->code == PSN_APPLY) {
 			Configuration::configVolume = (unsigned long)SendMessage(GetDlgItem(hDlg, IDC_VOLUME), TBM_GETPOS, 0, 0);
-			snd->SetVolume(Configuration::configVolume);
+			ApplyVolume(Configuration::configVolume);
 
 			x = (unsigned long)SendMessage(GetDlgItem(hDlg, IDC_BACKEND), CB_GETCURSEL, 0, 0);
 			if (EnumDriverType[x] != configDriver)
@@ -610,12 +622,12 @@ INT_PTR CALLBACK Configuration::SettingsProc(HWND hDlg, UINT uMsg, WPARAM wParam
 				if (IsDlgButtonChecked(hDlg, IDC_MUTE))
 				{
 					SendMessage(GetDlgItem(hDlg, IDC_VOLUME), TBM_SETPOS, TRUE, 100);
-					snd->SetVolume(100);
+					ApplyVolume(100);
 				}
 				else 
 				{
 					SendMessage(GetDlgItem(hDlg, IDC_VOLUME), TBM_SETPOS, TRUE, configVolume);
-					snd->SetVolume(configVolume);
+					ApplyVolume(configVolume);
 				}
 			}
 		}
@@ -635,7 +647,7 @@ INT_PTR CALLBACK Configuration::SettingsProc(HWND hDlg, UINT uMsg, WPARAM wParam
 				SendMessage(GetDlgItem(hDlg, IDC_MUTE), BM_SETCHECK, BST_UNCHECKED, 0);
 			}
 			configVolume = dwPosition;
-			snd->SetVolume(dwPosition);
+			ApplyVolume(dwPosition);
 		}
 		break;
 	}
